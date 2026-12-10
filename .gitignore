@@ -1,0 +1,33 @@
+# ───────── 模型权重（体积大，从 ModelScope 下载）─────────
+models/
+*.safetensors
+*.gguf
+*.bin
+*.pt
+!kev-repo/**/*.py
+
+# ───────── 数据集（21MB，从 hf-mirror 下载）─────────
+data/
+
+# ───────── 虚拟环境 ─────────
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# ───────── 二进制 / 工具链 ─────────
+llama-bin/
+*.exe
+*.dll
+*.whl
+
+# ───────── 运行时临时文件 ─────────
+.prompt.txt
+.runtime_config.json
+acl-recovery/
+
+# ───────── IDE / 系统 ─────────
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
