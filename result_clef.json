@@ -1,0 +1,286 @@
+{
+  "auc": 0.9207161125319693,
+  "pair_accuracy": 1.0,
+  "results": [
+    {
+      "id": "sqli_01",
+      "category": "SQL 注入",
+      "label": 1,
+      "p_vuln": 0.9485193203559419,
+      "latency_ms": 4648.346424102783
+    },
+    {
+      "id": "sqli_01_fixed",
+      "category": "SQL 注入",
+      "label": 0,
+      "p_vuln": 0.03494706698874251,
+      "latency_ms": 4660.37392616272
+    },
+    {
+      "id": "sqli_02",
+      "category": "SQL 注入",
+      "label": 1,
+      "p_vuln": 0.9486123889746815,
+      "latency_ms": 5096.794366836548
+    },
+    {
+      "id": "sqli_02_fixed",
+      "category": "SQL 注入",
+      "label": 0,
+      "p_vuln": 0.10223938873091805,
+      "latency_ms": 5187.638759613037
+    },
+    {
+      "id": "cmdi_01",
+      "category": "命令注入",
+      "label": 1,
+      "p_vuln": 0.7991899053150344,
+      "latency_ms": 4805.985450744629
+    },
+    {
+      "id": "cmdi_01_fixed",
+      "category": "命令注入",
+      "label": 0,
+      "p_vuln": 0.36308896528095075,
+      "latency_ms": 4539.072513580322
+    },
+    {
+      "id": "cmdi_02",
+      "category": "命令注入",
+      "label": 1,
+      "p_vuln": 0.6139687711201554,
+      "latency_ms": 5339.226484298706
+    },
+    {
+      "id": "cmdi_02_fixed",
+      "category": "命令注入",
+      "label": 0,
+      "p_vuln": 0.3599926397108382,
+      "latency_ms": 5484.3645095825195
+    },
+    {
+      "id": "path_01",
+      "category": "路径遍历",
+      "label": 1,
+      "p_vuln": 0.8755776653321768,
+      "latency_ms": 4708.861351013184
+    },
+    {
+      "id": "path_01_fixed",
+      "category": "路径遍历",
+      "label": 0,
+      "p_vuln": 0.4476679401484033,
+      "latency_ms": 5446.582317352295
+    },
+    {
+      "id": "path_02",
+      "category": "路径遍历",
+      "label": 1,
+      "p_vuln": 0.898308845148241,
+      "latency_ms": 4838.075876235962
+    },
+    {
+      "id": "path_02_fixed",
+      "category": "路径遍历",
+      "label": 0,
+      "p_vuln": 0.2940557169902836,
+      "latency_ms": 5735.241889953613
+    },
+    {
+      "id": "secret_01",
+      "category": "硬编码密钥",
+      "label": 1,
+      "p_vuln": 0.9178511372149369,
+      "latency_ms": 5761.824369430542
+    },
+    {
+      "id": "secret_01_fixed",
+      "category": "硬编码密钥",
+      "label": 0,
+      "p_vuln": 0.25066195619188575,
+      "latency_ms": 5199.208736419678
+    },
+    {
+      "id": "crypto_01",
+      "category": "弱加密",
+      "label": 1,
+      "p_vuln": 0.9195451490878074,
+      "latency_ms": 4373.528480529785
+    },
+    {
+      "id": "crypto_01_fixed",
+      "category": "弱加密",
+      "label": 0,
+      "p_vuln": 0.024324710747273305,
+      "latency_ms": 4542.204856872559
+    },
+    {
+      "id": "crypto_02",
+      "category": "弱加密",
+      "label": 1,
+      "p_vuln": 0.7191875395369628,
+      "latency_ms": 4781.415224075317
+    },
+    {
+      "id": "crypto_02_fixed",
+      "category": "弱加密",
+      "label": 0,
+      "p_vuln": 0.039281407247584436,
+      "latency_ms": 5205.99102973938
+    },
+    {
+      "id": "auth_01",
+      "category": "越权访问",
+      "label": 1,
+      "p_vuln": 0.7166196982548796,
+      "latency_ms": 4775.763988494873
+    },
+    {
+      "id": "auth_01_fixed",
+      "category": "越权访问",
+      "label": 0,
+      "p_vuln": 0.06812113609005434,
+      "latency_ms": 5345.088243484497
+    },
+    {
+      "id": "auth_02",
+      "category": "越权访问",
+      "label": 1,
+      "p_vuln": 0.6631305944779876,
+      "latency_ms": 4848.307371139526
+    },
+    {
+      "id": "auth_02_fixed",
+      "category": "越权访问",
+      "label": 0,
+      "p_vuln": 0.058495622180076375,
+      "latency_ms": 5957.419395446777
+    },
+    {
+      "id": "ssrf_01",
+      "category": "SSRF",
+      "label": 1,
+      "p_vuln": 0.9295286476582002,
+      "latency_ms": 4775.769472122192
+    },
+    {
+      "id": "ssrf_01_fixed",
+      "category": "SSRF",
+      "label": 0,
+      "p_vuln": 0.889013653486195,
+      "latency_ms": 5899.686336517334
+    },
+    {
+      "id": "xss_01",
+      "category": "XSS",
+      "label": 1,
+      "p_vuln": 0.9353328564692266,
+      "latency_ms": 4843.080043792725
+    },
+    {
+      "id": "xss_01_fixed",
+      "category": "XSS",
+      "label": 0,
+      "p_vuln": 0.8894741281216294,
+      "latency_ms": 4872.934579849243
+    },
+    {
+      "id": "deser_01",
+      "category": "不安全的反序列化",
+      "label": 1,
+      "p_vuln": 0.9572020492760845,
+      "latency_ms": 4993.614196777344
+    },
+    {
+      "id": "deser_01_fixed",
+      "category": "不安全的反序列化",
+      "label": 0,
+      "p_vuln": 0.8220076704795365,
+      "latency_ms": 4988.001585006714
+    },
+    {
+      "id": "race_01",
+      "category": "竞态条件",
+      "label": 1,
+      "p_vuln": 0.20038342285227972,
+      "latency_ms": 4987.452030181885
+    },
+    {
+      "id": "race_01_fixed",
+      "category": "竞态条件",
+      "label": 0,
+      "p_vuln": 0.03559079132879219,
+      "latency_ms": 4963.579893112183
+    },
+    {
+      "id": "dos_01",
+      "category": "资源耗尽",
+      "label": 1,
+      "p_vuln": 0.6704322102394434,
+      "latency_ms": 5085.064888000488
+    },
+    {
+      "id": "dos_01_fixed",
+      "category": "资源耗尽",
+      "label": 0,
+      "p_vuln": 0.3609207633416856,
+      "latency_ms": 6120.500326156616
+    },
+    {
+      "id": "jwt_01",
+      "category": "JWT 误用",
+      "label": 1,
+      "p_vuln": 0.9035555998047227,
+      "latency_ms": 4763.6401653289795
+    },
+    {
+      "id": "jwt_01_fixed",
+      "category": "JWT 误用",
+      "label": 0,
+      "p_vuln": 0.41233447005083584,
+      "latency_ms": 4727.112531661987
+    },
+    {
+      "id": "clean_01",
+      "category": "正常代码",
+      "label": 0,
+      "p_vuln": 0.01773815080967928,
+      "latency_ms": 4890.806436538696
+    },
+    {
+      "id": "clean_02",
+      "category": "正常代码",
+      "label": 0,
+      "p_vuln": 0.009296540300824024,
+      "latency_ms": 5087.55087852478
+    },
+    {
+      "id": "clean_03",
+      "category": "正常代码",
+      "label": 0,
+      "p_vuln": 0.012734222117184037,
+      "latency_ms": 5570.6775188446045
+    },
+    {
+      "id": "clean_04",
+      "category": "正常代码",
+      "label": 0,
+      "p_vuln": 0.23375247373659333,
+      "latency_ms": 5371.102094650269
+    },
+    {
+      "id": "clean_05",
+      "category": "正常代码",
+      "label": 0,
+      "p_vuln": 0.024766881629294052,
+      "latency_ms": 5261.056184768677
+    },
+    {
+      "id": "clean_06",
+      "category": "正常代码",
+      "label": 0,
+      "p_vuln": 0.02809167392995731,
+      "latency_ms": 5108.866453170776
+    }
+  ]
+}
