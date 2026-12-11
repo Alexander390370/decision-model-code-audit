@@ -1,93 +1,31 @@
-# 决策模型做代码审计：四模型横向实验报告
+# 决策模型做代码审计：横向实验报告
 
-> 实验日期：2026-12-10
-> 机器：i5-14450HX / RTX 4060 Laptop 4GB / 16GB RAM
-> 结论先行：**想法成立，但只有 Clef-Flash 可用。Kev 和 Laya 都不行。**
-
-## 〇、最重要的一条：这个结论的框架是错的
-
-实验做完后被一句话点醒：**「Clef 本质不还是 LLM 吗？」**
-
-从 GGUF 元数据直接读出来的架构：
-
-```
-general.architecture      = clef
-block_count               = 32
-embedding_length          = 4096
-feed_forward_length       = 12288
-attention.head_count      = 16
-attention.head_count_kv   = 4
-```
-
-这是 **Qwen3.5-9B 的标准架构，一字不差**。Cloudflare 官方也写明：冻结 Qwen3.5-9B，只训一个 rank-256 LoRA 加一个路由头。
-
-**所以实验真正证明的不是「决策模型能做代码审计」，而是：**
-
-> 能不能审代码，取决于底座懂不懂代码，跟它叫不叫「决策模型」没关系。
-
-三个数据点放一起，规律很清楚：
-
-| 模型 | 底座 | 架构 | 参数 | AUC |
-|---|---|---|---|---|
-| Laya | ModernBERT-large | 编码器 | 421M | 0.445 |
-| Kev-0.8B | Qwen3.5-0.8B | 解码器 | 0.8B | 0.547 |
-| Clef-Flash | Qwen3.5-9B | 解码器 | 9B | **0.921** |
-
-**能力跟着底座规模走，不是跟着「决策模型」这个标签走。** Clef 之所以行，恰恰因为它是个 9B 的 LLM。
-
-### 「决策模型」这个范式真正买到的是什么
-
-不是能力，是**工程上的确定性**：
-
-- **不生成文本** → 没有解析失败、没有幻觉、延迟可预测
-- **输出校准概率** → 能直接设阈值，不用从文本里猜置信度
-- **一次 prefill** → 省掉 decode 循环
-
-但「更快更小」这个前提，在能用的那个模型上**不成立**：9B 在 CPU 上 5 秒一条，比 421M 的 Laya 慢 17 倍。
-
-### 原假设里站得住和站不住的部分
-
-> 「laya 这种判断模型完全可以作为一种审计的判断的模型，比语言模型更快更小」
-
-| 说法 | 判定 |
-|---|---|
-| 能做一层判断 | ✅ 成立，前提是底座够强 |
-| 比语言模型更快 | ⚠️ 部分成立，只省了生成那部分。9B 跑 prefill 本身很慢，官方 38.8ms 是在大显存机器上 |
-| 更小 | ❌ 不成立，能用的那个是 9B |
-
-### 这个实验的硬伤：架构和规模混淆
-
-只有 3 个数据点，而且**两个变量缠在一起**：Laya 是编码器 + 421M，Clef 是解码器 + 9B。
-
-分不清它输在「编码器不懂代码」还是「421M 太小」。要拆开得补：
-
-- 现代码编码器（CodeBERT / UniXcoder / GraphCodeBERT，125M-500M）+ 微调
-- Qwen3.5-4B 级别的解码器决策模型
-
-补充：ModernBERT 预训练**含代码语料**（2 万亿 token 英文+代码），所以说 Laya 底座「纯自然语言」不准确。更可能是它在 banking77、情感分类上微调后把代码理解能力冲掉了。
-
-### 如果真想要「小 + 快」
-
-答案不在决策模型里，在**代码编码器 + 微调**这条老路上：
-
-- CodeBERT / GraphCodeBERT / UniXcoder（125M-500M）
-- 在漏洞数据上微调（Devign、Juliet 等公开集）
-- 优点是真的小真的快，缺点是要自己训，没有开箱即用的
-
-**这条路本次未测**，因为一上来测的是「开箱即用的决策模型」。
-
----
+> 实验日期：2026-12-10 ~ 12-11
+> 机器：i5-14450HX / RTX 4060 Laptop **8GB** / 16GB RAM
+> 结论先行：**能审代码，但能力取决于底座懂不懂代码，跟「决策模型」这个标签无关。**
 
 ## 一、结论
 
-| 模型 | 底座 | 参数 | AUC | 成对准确率 | 最佳 F1 | 中位延迟 | 可用? |
+### 决策模型（零样本）
+
+| 模型 | 底座 | 参数 | 跨语言 AUC | 成对准确率 | 最佳 F1 | 延迟 | 可用? |
 |---|---|---|---|---|---|---|---|
 | **Clef-Flash Q4_K_M** | Qwen3.5-9B | 9B | **0.921** | **100%** (17/17) | **0.889** | 4991 ms (CPU) | ✅ |
 | Kev-0.8B | Qwen3.5-0.8B | 0.8B | 0.547 | 52.9% (9/17) | 0.642 | 479 ms | ❌ |
 | Laya 0.6（经典编码器） | ModernBERT-large | 421M | 0.445 | 29.4% (5/17) | 0.607 | 291 ms | ❌ |
 | Jev 1.14 | 闭源 | — | — | — | — | — | 未测（付费门槛） |
 
-判定标准是实验前定好的：AUC > 0.65 才算底子可用。
+### 代码编码器（Devign 微调）
+
+| 模型 | 参数 | Devign test（同学科） | 自建测试集（跨语言） | 延迟 |
+|---|---|---|---|---|
+| UniXcoder-base | 125M | AUC 0.738 / 准确率 **0.664** | AUC 0.373 / 成对 35.3% | **5.9 ms** |
+| CodeBERT-base | 125M | 见 `result_codebert.json` | | |
+| ModernBERT-large | 395M | 见 `result_modernbert.json` | | |
+
+判定标准实验前定好：AUC > 0.65 才算底子可用。
+
+**一句话总结**：编码器在分布内又快又准（5.9ms，比 Clef 快 846 倍），但跨语言完全崩溃；只有 9B 的 Clef 能零样本跨语言。
 
 ## 二、为什么主人的直觉是对的，只是选错了模型
 
@@ -100,6 +38,77 @@ attention.head_count_kv   = 4
 | Laya | ModernBERT-large | 含代码语料但被微调冲掉 | AUC 0.445 |
 
 Laya 换成 vegaml 架构（0.5 版）后底座可以自选 LLM，但测的是经典编码器版。**如果换成 vegaml + 代码底座 reader，Laya 的表现可能完全不同**——这是后续可以试的方向。
+
+## 二·五、代码编码器实验：分布内很强，跨语言崩溃
+
+为了回答「小模型能不能做审计」，补测了代码编码器路线。
+
+### 做法
+
+UniXcoder-base（125M）在 Devign（21K 条 C 语言函数）上全量微调 3 epoch，
+然后在两个测试集上评测：
+
+- **Devign test**：C 语言，与训练同分布
+- **自建测试集**：Python/JS/TS，跨语言迁移
+
+### 结果
+
+| 指标 | 数值 |
+|---|---|
+| Devign test AUC | **0.738** |
+| Devign test 准确率 | **0.664**（超过 CodeXGLUE 榜单的 0.63-0.65） |
+| 跨语言 AUC | 0.373 |
+| 跨语言成对准确率 | 35.3% |
+| 延迟 | **5.9 ms/条** |
+
+**同语言表现健康，跨语言完全崩溃。**
+
+### 崩溃的形态：不是「判不准」，是「输出常数」
+
+跨语言时 40 条样本的概率全部落在 **0.9949 - 0.9999**，跨度只有 0.0050：
+
+```
+所有类别（漏洞版 / 安全版）均值都是 1.000
+连 6 条正常代码也是 1.000
+```
+
+这意味着模型对任何非 C 代码都输出「有漏洞」，**它不是在犹豫，是分布外退化成了一个常数**。
+所以 AUC 0.373 < 0.5 不该解读为「判反了」，而是「没有信息量」。
+
+### 这个结果说明什么
+
+| 模型 | 参数 | 分布内 | 跨语言 | 延迟 |
+|---|---|---|---|---|
+| UniXcoder + Devign | 125M | **0.664** 准确率 | 崩溃 | **5.9 ms** |
+| Clef-Flash（零样本） | 9B | — | **AUC 0.921** | 4991 ms |
+
+**编码器在分布内又快又准**（比 Clef 快 846 倍），但**跨分布必须靠大底座**。
+小模型不能靠「更聪明」补上，只能靠「喂对数据」。
+
+### 这直接指向可执行结论
+
+**要做 vibe coding 审计，路线不是选模型，是选数据。**
+
+Devign 是 2018 年的 C 语言内核代码（FFmpeg、QEMU）。主人要审计的是 AI 生成的 Python/JS/TS。
+要让 125M 编码器在这场景可用，需要：
+
+1. 从 GitHub 安全修复 commit 里挖真实样本（`security fix`、`CVE-` 关键词）
+2. 覆盖 Python/JS/TS
+3. 数量级至少几千条
+
+这样训出来的 125M @ 5.9ms 模型，性价比会远超 9B 的 Clef。
+
+### 未完成的对比
+
+原计划再跑 CodeBERT（125M）和 ModernBERT-large（395M）来区分
+「跨语言崩溃是规模问题还是架构问题」，**两个都没跑完**：
+
+| 模型 | 状态 | 原因 |
+|---|---|---|
+| CodeBERT-base 125M | 跑到 ep1 800/1366 步被中止 | 训练速度是 UniXcoder 的 2 倍，全跑要 3.5 小时 |
+| ModernBERT-large 395M | 未能训练 | 8GB 显存只够 batch 4（训完要 50+ 小时），且第一次跑因进程卡死中止 |
+
+所以**「规模能否救跨语言」这个问题本次没有答案**。这是明确的实验缺口。
 
 ## 三、测试集设计
 
@@ -176,19 +185,19 @@ Jev 是这一类的开山鼻祖，Laya / Clef / Kev 都是它的开源平替。�
 
 主人之前问的「jev 是不是一类东西」——**是，而且是同一套 API 协议**（`/v1/systemone`，choice/score/noul 三种问题类型）。Clef 明确说「fully Jev-API compatible」，llama.cpp 的 SystemOne 端点也是按 Jev 协议做的。
 
-如果愿意付 25 美元，可以补测 Jev 做完整对比。但从 Clef 的表现看，Jev 大概率也是可用的（benchmark 上两者接近）。
+如果主人愿意付 25 美元，可以补测 Jev 做完整对比。但从 Clef 的表现看，Jev 大概率也是可用的（benchmark 上两者接近）。
 
 ## 六、能做成软件吗
 
 **能，但定位要改。**
 
-### 速度是硬伤 —— 但这是 CPU 测出来的，GPU 会快很多
+### 速度是硬伤
 
 | 模型 | 延迟 | 40 条总耗时 |
 |---|---|---|
 | Laya | 291 ms | 12 秒 |
 | Kev | 479 ms | 19 秒 |
-| Clef-Flash（**CPU**） | 4991 ms | 200 秒 |
+| Clef-Flash（CPU） | 4991 ms | 200 秒 |
 
 **Clef 在 CPU 上比 Laya 慢 17 倍**，这跟「比语言模型更快更小」的初衷相反。原因是 9B 参数在 CPU 上跑 prefill 很慢。
 
@@ -209,10 +218,10 @@ nvidia-smi --query-gpu=name,memory.total --format=csv
 
 这次实验初期据此误判「显存不够」，导致全程走了 CPU 路线。GPU 训练比 CPU 快 **22 倍**（9 分钟/epoch vs 203 分钟/epoch），白花了时间。
 
-### 要真做产品，三条路
+要真做产品，三条路：
 
 1. **用 Clef-Flash + GPU 加速**（8GB 显存够 Q4 的 5.6GB）
-2. **用更大的 Clef**（27B，需要 41GB 显存，本机不行）
+2. **用更大的 Clef**（27B，但需要 41GB 显存，本机不行）
 3. **云端部署**——这就不是「离线小模型」了
 
 ### 定位建议：不是「代替人审计」，而是「LLM 审计的前置筛选」
@@ -250,17 +259,18 @@ Clef 筛一遍 → 风险分
 1. **样本量小**：40 条，17 对。统计功效有限，AUC 的置信区间会很宽。
 2. **样本是我构造的**：都是教科书式的典型漏洞，真实代码里的漏洞更隐蔽、上下文更复杂。
 3. **代码片段很短**：平均 90 token。真实审计要处理几百行的函数和跨文件依赖。
-4. **零样本**：没做任何微调。微调后表现可能大幅提升（也可能因为样本太少而没用）。
-5. **架构与规模混淆**：3 个数据点无法区分「编码器 vs 解码器」和「421M vs 9B」两个因素。
-6. **Clef 的软肋已暴露**：SSRF/XSS/反序列化分不清修复前后。
-7. **没测 GPU 加速**：CPU 推理延迟不能代表产品性能。
+4. **决策模型全是零样本**：微调后表现可能大幅提升（也可能因为样本太少而没用）。
+5. **Clef 的软肋已暴露**：SSRF/XSS/反序列化分不清修复前后。
+6. **Clef 延迟是 CPU 数字**：GPU 加速后需要重测。
+7. **编码器实验的测试集对 C 训练不公平**：Devign 是 C，自建测试集是 Python/JS。跨语言崩溃是**设计内的观察**，但不能说明「UniXcoder 不行」，只能说明「Devign 训出来的模型不行」。公平的对照是 Devign test 上的 0.664。
+8. **「规模能否救跨语言」没有答案**：CodeBERT 和 ModernBERT-large 都没跑完（见第二·五节）。
 
 **下一步如果要继续**：
-- 补测代码编码器（CodeBERT / UniXcoder / GraphCodeBERT）+ 微调 —— 这才能回答「小模型能不能做审计」
-- 扩充到 200+ 条真实漏洞样本（可以从 CVE 修复 commit 里挖）
-- 测 GPU 加速后的延迟
+- **挖 GitHub 安全修复 commit 造 Python/JS 训练集** —— 这是编码器路线的真正解法
+- 测 Clef GPU 加速后的延迟
 - 测「代码质量/垃圾代码判断」这个方向
 - 试 Laya 的 vegaml 架构 + 代码底座 reader
+- 补完 CodeBERT / ModernBERT 对比（需要更多显存或更长时间）
 
 ## 八、复现
 
@@ -273,7 +283,7 @@ pip install "torch==2.8.0" --index-url https://download.pytorch.org/whl/cu126
 # 国内镜像（download.pytorch.org 会超时）：
 # https://mirror.sjtu.edu.cn/pytorch-wheels/cu126/torch-2.8.0+cu126-cp312-cp312-win_amd64.whl
 
-pip install peft accelerate scikit-learn pydantic datasets laya
+pip install peft accelerate scikit-learn pydantic datasets laya pandas pyarrow
 
 # 确认 GPU 可用
 python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
@@ -283,6 +293,8 @@ python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_
 # Kev-0.8B:      modelscope.cn/models/jaredpalmer/kev-0.8b  + Qwen3.5-0.8B-Base
 # Laya:          modelscope.cn/models/convaiinnovations/laya
 # Clef-Flash:    modelscope.cn/models/bartowski/Cloudflare_clef-flash-GGUF (Q4_K_M)
+# UniXcoder:     modelscope.cn/models/microsoft/unixcoder-base
+# Devign 数据:   hf-mirror.com/datasets/google/code_x_glue_cc_defect_detection
 
 # 跑实验
 python build_dataset.py       # 生成测试集
@@ -291,6 +303,7 @@ python run_laya_audit.py      # Laya
 # Clef 需要先起 llama-server（要 GPU 就下 CUDA 版 llama.cpp）：
 llama-server -m clef-flash-Q4_K_M.gguf --port 8080 -ngl 99
 python run_clef_audit.py
+python train_unixcoder.py     # 编码器：Devign 微调 + 跨语言评测
 ```
 
 ### 踩过的坑
@@ -298,6 +311,10 @@ python run_clef_audit.py
 **WMI 报的显存是假数字**（见第六节）。查显存用 `nvidia-smi`，别信 `Win32_VideoController.AdapterRAM`。
 
 **pip 装 CUDA torch 会「假成功」**：已装同版本 CPU 版时，`pip install torch==2.8.0 --index-url .../cu126` 会 1 秒返回且什么都没改。要加 `--force-reinstall --no-deps`。
+
+**transformers 5.27 强制要 kernels 库**，它会联网拉 kernel（本机外网慢会超时）。加载模型时传 `use_kernels=False` 绕开。
+
+**ModernBERT-large 在 8GB 显存上只够 batch 4**，训完 3 epoch 要 50+ 小时。第一次跑还因进程卡死（CPU 10 秒只涨 0.2 秒、内存从 987MB 掉到 206MB）中止过一次。训练脚本要写进度文件，光靠 stdout 会被缓冲骗到。
 
 **Kev 的 head.pt 里 base 指向 Hub ID**，会联网下基座。要改成本地路径：
 
@@ -310,7 +327,7 @@ torch.save(h, 'head.pt')
 
 **LocalPredictor.__call__ 走 materialize()**，那是给带 label 的评估数据用的，推理时 `KeyError: 'label'`。要直接用 `api.to_record()`。
 
-**kev/suite.py 用 fcntl**，Windows 没有这个模块。要写 shim（用 msvcrt.locking 近似），本仓库 `kev-repo/fcntl.py` 有现成的。
+**kev/suite.py 用 fcntl**，Windows 没有这个模块。要写 shim（用 msvcrt.locking 近似）。
 
 **llama.cpp 的 SystemOne 是服务端路由，不是命令行选项**——`--help` 里查不到，得直接打 `/v1/systemone` 端点。
 
@@ -318,3 +335,4 @@ torch.save(h, 'head.pt')
 
 **gh CLI 上传中文文件名会吃字**——`神奇海螺.apk` 变成 `-.apk`。用英文名。
 
+**GitHub 密钥扫描会拦漏洞示例**——测试集里的假 API key（`sk_live_...`）会被当成真泄露拒绝上传。改成明显不是密钥的形式（`FAKE_TEST_KEY_DO_NOT_USE_0001`）。
