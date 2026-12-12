@@ -118,6 +118,89 @@ LR = 2e-5
 
 **时间估算**：5000 条样本，3 epoch，8GB 显存 → 约 40 分钟。
 
+## 已完成的验证（2026-12-11）
+
+按上面的思路做了第一轮验证，结果如下。
+
+### 挖到的数据
+
+从 GitHub 挖了 252 对 Python 函数对，清洗后**只剩 55 对**：
+
+| 丢弃原因 | 数量 |
+|---|---|
+| 没有可识别的安全改动 | 164 |
+| 只改注释/docstring | 33 |
+
+有效率 21.8%。而且原始数据 47% 来自同一个仓库（已用配额限制）。
+
+### 验证结果
+
+在 Devign 预训练权重上用这 55 对继续微调：
+
+| 指标 | Devign 权重 | +55 对 Python |
+|---|---|---|
+| 跨语言 AUC | 0.3734 | **0.4450** (+0.07) |
+| 概率跨度 | 0.0050 | **0.1174**（**23 倍**） |
+| 延迟 | 12.9 ms | **2.1 ms** |
+
+**最重要的信号：概率跨度涨了 23 倍**，模型开始区分样本，不再是「所有代码都输出 1.0」。
+
+**但没达标**（预设标准 AUC > 0.60）：概率均值仍是 0.9958，它还是倾向于认为「什么都有漏洞」。
+
+### 结论
+
+**方向对，但数据量差一个数量级。** 55 对里 48 对训练、7 对验证——验证集小到选模型都选不稳
+（ep3 时 AUC 到过 0.547，但被 7 对的验证集带偏选了 ep1）。
+
+按每 commit 产出 3.2 对有效样本算：
+
+| 目标 | 需要 commit 数 |
+|---|---|
+| 300 对 | ~93 个 |
+| 3000 对 | ~930 个 |
+
+## 网络瓶颈（重要）
+
+**这台机器访问 GitHub 极不稳定，这是当前最大障碍：**
+
+- Python urllib 直连会 SSL EOF（`UNEXPECTED_EOF_WHILE_READING`）
+- curl 下载大响应体会超时（`per_page=100` 时 45 秒只下完 610KB）
+- 挖掘进程多次卡死在网络等待（CPU 掉到 0）
+- 出口 IP 是机房 IP 且会变（AWS 东京 → AWS 新加坡 → Azure 韩国）
+
+已验证的绕法：
+- `per_page` 降到 30（响应 800KB，稳定）
+- 用 curl 替代 urllib
+- commit 搜索必须带 `Accept: application/vnd.github.cloak-preview+json`
+
+**ModelScope 是唯一稳定的源**（4.3 MB/s vs hf-mirror 的 1 KB/s）。
+
+## 更好的数据源：CVEfixes（进行中）
+
+ModelScope 上有 `OmniData/CVEfixes`（1017 MB，CC BY 4.0，794 次下载）——
+从 CVE 记录提取真实修复，覆盖多语言，比爬 GitHub 靠谱。
+
+**下载方式**（已验证可用）：
+
+```bash
+pip install modelscope
+python -c "
+from modelscope.hub.api import HubApi
+api = HubApi()
+url = api.get_dataset_file_url(file_name='raw/CVEfixes_v1.0.0.zip',
+                               dataset_name='CVEfixes', namespace='OmniData')
+print(url)"
+curl -C - --retry 10 -o data/cvefixes/CVEfixes.zip "$url"
+```
+
+**当前进度：已下 160 MB / 1017 MB**（断点续传，明天接着下）。
+
+**注意**：下载必须用 `-C -`（断点续传）。之前用 `--retry` 不带 `-C -`，
+每次超时都从头开始，反复失败。
+
+解析脚本 `extract_cvefixes.py` 已写好，解压后直接跑。
+CVEfixes 是 SQLite 数据库，核心表 `file_change` 里有 patch。
+
 ## 怎么判断数据够不够
 
 分阶段验证：
